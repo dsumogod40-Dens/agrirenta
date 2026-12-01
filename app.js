@@ -1096,14 +1096,14 @@ const V = {
     <button class="btn btn-soft btn-block google-login" data-act="google"><img src="images/google.jpg" alt="">Continue with Google</button>
     <a class="link" href="#/login">Already registered? Log in</a><p style="text-align:center;margin-top:.8rem"><span class="pill">Next: verify your email and submit your ID</span></p>`),
 
-  "choose-role": () => authCard(`<h1 style="text-align:center;">Welcome to AgriRenta</h1><p style="text-align:center;">Pick how you will use AgriRenta.</p>
+  "choose-role": () => authCard(`<h1 style="text-align:center;">Finish account setup</h1><p style="text-align:center;">Your Google account is signed in. Choose how you will use AgriRenta and create a password to continue.</p>
     <div class="chips"><button class="chip ${regRole === "customer" ? "on" : ""}" data-act="role" data-v="customer">Customer</button><button class="chip ${regRole === "owner" ? "on" : ""}" data-act="role" data-v="owner">Equipment owner</button></div>
     <small>Administrators join by invitation only.</small>
     <form data-form="google-role" class="stack">
       ${passwordField("googlePassword", "password", "Create password", "new-password", "Create a strong password")}
       <small class="password-guidance">Use 8+ characters with uppercase and lowercase letters, a number, and a special character.</small>
       ${passwordField("googlePasswordConfirm", "confirmPassword", "Confirm password", "new-password", "Re-enter your password")}
-      <button class="btn btn-primary btn-block">Continue</button>
+      <button class="btn btn-primary btn-block">Finish registration</button>
     </form>`),
 
   "verify-email": (email) => {
@@ -1169,11 +1169,27 @@ const V = {
     <button class="btn btn-primary">Submit Rental Request</button></form>`, "app"]; },
 
   submitted: (ref, u) => { const bookingRef = decodeURIComponent(ref || ""); const b = db.bookings.find((x) => x.ref === bookingRef); if (!b || (u?.role !== "admin" && b.renter !== u?.email && b.owner !== u?.email)) return V.bookings(null, me()); const e = bookingEquipment(b);
+    const isRenter = b.renter === u?.email;
+    const nextStep = b.status === "pending"
+      ? isRenter
+        ? b.pay === "Cash on Delivery (COD)"
+          ? "The owner will review the request. Pay when the rental is delivered or collected, then the owner or administrator should record payment received."
+          : "The equipment owner will review your booking request."
+        : u?.role === "owner"
+          ? "Review this request from your rental dashboard. It is not approved yet."
+          : "This request is waiting for the equipment owner's review."
+      : b.status === "approved"
+        ? "This rental is approved. Coordinate delivery or pickup with the other participant."
+        : b.status === "returned"
+          ? "This rental is complete. Any available rating can be submitted from My Bookings."
+          : b.status === "declined"
+            ? "This rental request was declined. You can explore other equipment."
+            : "Check your bookings for the latest rental status.";
     return [`<div class="neu" style="max-width:520px;margin:2rem auto;text-align:center"><div class="ico" style="width:80px;height:80px;margin:0 auto 1rem;background:linear-gradient(135deg,var(--g1),var(--g2));color:#fff;font-size:2rem">✓</div>
     <h1>Rental details</h1><p>${b.status === "pending" ? "Your rental request is waiting for the equipment owner." : "Booking reference and rental status."}</p><div class="neu inset" style="text-align:left"><small>BOOKING REFERENCE</small><div class="row"><h2>${escapeHtml(b.ref)}</h2>${pill(b.status || "pending")}</div>
-    <b>${escapeHtml(e.name)} · ${escapeHtml(e.spec)}</b><p>${fmt(b.start)} – ${fmt(b.end)}</p><div class="row"><span>Estimated rental fee</span><b class="price">${peso(b.total)}+</b></div><div class="row"><span>Payment method</span><b>${escapeHtml(b.pay || "Not selected")}</b></div><div class="row"><span>Payment status</span><b>${escapeHtml(String(b.paymentStatus || "pending").replaceAll("_"," "))}</b></div><p><a href="#/equipment/${e.id}">View equipment</a> · <a href="#/owner/${encodeURIComponent(b.owner)}">View equipment owner</a></p><small>The owner sees your ID badge and star rating before approving.</small></div>
+    <b>${escapeHtml(e.name)} · ${escapeHtml(e.spec)}</b><p>${fmt(b.start)} – ${fmt(b.end)}</p><div class="row"><span>Estimated rental fee</span><b class="price">${peso(b.total)}+</b></div><div class="row"><span>Payment method</span><b>${escapeHtml(b.pay || "Not selected")}</b></div><div class="row"><span>Payment status</span><b>${escapeHtml(String(b.paymentStatus || "pending").replaceAll("_"," "))}</b></div><p><a href="#/equipment/${e.id}">View equipment</a> · <a href="#/owner/${encodeURIComponent(b.owner)}">View equipment owner</a></p>${isRenter && b.status === "pending" ? "<small>The owner sees your ID badge and star rating before approving.</small>" : ""}</div>
     ${bookingDamageAgreementHtml(b)}
-    <p style="margin-top:1rem"><b>What happens next?</b> ${b.pay === "Cash on Delivery (COD)" ? "The owner will review the request. Pay when the rental is delivered or collected, then the owner or administrator should record payment received." : "The equipment owner will review your booking request."}</p>
+    <p style="margin-top:1rem"><b>What happens next?</b> ${escapeHtml(nextStep)}</p>
     <a class="btn btn-primary btn-block" href="#/bookings">View My Bookings</a><a class="btn btn-soft btn-block" href="#/home">Back to Home</a></div>${bookingDamageSupportHtml(b, u)}`, "app"]; },
 
   home: (a, u) => { const f = db.eq.find(e=>(!e.status||e.status==="approved") && e.visible !== false) || db.eq[0], steps = [!!u.phone && u.v.mobile, u.v.email, u.v.id === "ok", u.v.selfie === "ok"].filter(Boolean).length;
@@ -1181,7 +1197,7 @@ const V = {
     return [`<header class="hello"><a href="index.html" class="hello-logo"><img src="logo.png" alt="AgriRenta"></a><div class="hello-copy"><small class="role-kicker">${roleLabel(u)}</small><h1>${hi}, ${u.name.split(" ")[0]}</h1><p>Ready to get work done?</p></div><a class="header-profile" href="#/profile" aria-label="Open profile">${avatar(u)}</a></header>
     <input id="q" class="searchbar" placeholder="Search equipment or location..." value="${q}" onkeydown="if(event.key==='Enter'){q=this.value.trim();cat='All types';go('#/explore')}">
     <h2 style="margin-top:1.4rem">Browse categories</h2><div class="category-grid">${["Tractors", "Harvesters", "Tillers"].map((c) => `<a class="category-card" href="#/explore" data-act="cat" data-v="${c}"><img src="${categoryImage[c]}" alt="${c}"><span>${c}</span></a>`).join("")}<a class="category-card category-more" href="#/explore" data-act="cat" data-v="All types"><span class="category-more-icon"><i class="bi bi-three-dots" aria-hidden="true"></i></span><span>See More</span></a></div>
-    <div class="sec-head"><h2>Featured equipment</h2><a href="#/explore">See all</a></div><a href="#/equipment/${f.id}" class="promo"><video autoplay muted loop playsinline preload="none" poster="images/banner.png" aria-label="Featured farm equipment banner"><source src="bannercustomer.mp4" type="video/mp4"></video></a>
+    <div class="sec-head"><h2>Featured equipment</h2><a href="#/explore">See all</a></div><a href="#/equipment/${f.id}" class="promo"><video autoplay muted loop playsinline preload="none" aria-label="Featured farm equipment banner"><source src="bannercustomer.mp4" type="video/mp4"></video></a>
     ${isVerified(u) ? "" : `<a href="#/verification" class="neu item card" style="margin-top:1.4rem;background:linear-gradient(135deg,var(--g1),var(--g2));color:#fff"><div><small style="color:#d6efdf">COMPLETE YOUR PROFILE</small><h3>Verify your ID to book faster</h3><div class="bar"><i style="width:${steps * 25}%"></i></div><small style="color:#d6efdf">${steps} of 4 steps</small></div></a>`}
     <div class="sec-head"><h2>All equipment</h2><a href="#/explore">Explore all</a></div><div class="grid" id="homeEquipmentList">${filteredAvailableEquipment(q).map(eqCard).join("") || "<p>No equipment matches your search. Try another name, type, or location.</p>"}</div>`, "app"]; },
 
@@ -1287,7 +1303,7 @@ const V = {
     const r = avg(u.email);
     return [`<header class="hello owner-hello"><a href="index.html" class="hello-logo"><img src="logo.png" alt="AgriRenta"></a><div class="hello-copy"><small class="role-kicker">Equipment Owner</small><h1>Owner dashboard</h1><p>Manage listings and rental requests.</p></div><a class="header-profile" href="#/profile" aria-label="Open profile">${avatar(u)}</a></header>
     <section class="platform-global-search"><label class="sr-only" for="ownerGlobalSearch">Search users, equipment, or locations</label><input id="ownerGlobalSearch" class="searchbar" type="search" placeholder="Search users, equipment, or locations..." autocomplete="off"><div id="ownerGlobalSearchResults">${platformSearchResults("", u)}</div></section>
-    <div class="promo owner-banner"><video autoplay muted loop playsinline preload="metadata" poster="images/ownerbanner.png" aria-label="AgriRenta equipment owner banner"><source src="ownerbanner.mp4" type="video/mp4"></video></div>
+    <div class="promo owner-banner"><video autoplay muted loop playsinline preload="metadata" aria-label="AgriRenta equipment owner banner"><source src="ownerbanner.mp4" type="video/mp4"></video></div>
     <div class="head"><div><h2>Owner portal</h2></div><span class="pill">${isVerified(u)?'ID verified owner':'Verification pending'}</span></div>
     <div class="grid stats"><a class="neu stat stat-link" href="#/listings"><b>${String(db.eq.filter((e) => e.owner === u.email && e.status !== 'rejected').length).padStart(2, "0")}</b>Equipment listed <small>Open my listings →</small></a><a class="neu stat stat-link" href="#/dashboard" data-act="jump" data-v="rental-requests"><b>${String(reqs.filter((b) => b.status === "pending").length).padStart(2, "0")}</b>Pending requests <small>Review requests →</small></a><a class="neu stat stat-link" href="#/dashboard" data-act="jump" data-v="rental-requests"><b>${String(active).padStart(2, "0")}</b>Active rentals <small>View rentals →</small></a><a class="neu stat stat-link" href="#/owner-commission"><b>${peso(earn)}</b>Estimated owner share (90%) <small>After 10% commission · View commission →</small></a></div>
     <a href="#/reviews" class="neu item card reputation-card"><span class="ico">★</span><div><small>Your reputation</small><h2>${r ? r.v.toFixed(1) : "–"} ${stars(r ? r.v : 0)}</h2><p>${r ? r.n : 0} reviews · ${isVerified(u) ? "ID verified owner" : "Verification pending"}</p></div></a>
@@ -1372,7 +1388,7 @@ const V = {
   admin: (a, u) => { const us = db.users.filter((x) => x.role !== "admin"), pend = queue().length, pendingWithdrawals = db.withdrawals.filter(w=>w.status==="pending"), commissionEarned = db.commissionRecords.reduce((sum, record) => sum + Number(record.amount || 0), 0), rv = db.reviews, damageAgreementEvents = (db.damageAgreementEvents || []).slice().sort((left, right) => Date.parse(right.acceptedAt) - Date.parse(left.acceptedAt)).slice(0, 30);
     return [`<header class="hello admin-hello"><a href="index.html" class="hello-logo"><img src="logo.png" alt="AgriRenta"></a><div class="hello-copy"><small class="role-kicker">Administrator</small><h1>Administrator overview</h1><p>Platform activity at a glance.</p></div><span class="pill">Administrator access</span></header>
     <section class="platform-global-search"><label class="sr-only" for="adminGlobalSearch">Search users, equipment, or locations</label><input id="adminGlobalSearch" class="searchbar" type="search" placeholder="Search users, equipment, or locations..." autocomplete="off"><div id="adminGlobalSearchResults">${platformSearchResults("", u)}</div></section>
-    <a class="promo admin-banner" href="#/queue" aria-label="Open administrator review queue"><video autoplay muted loop playsinline preload="metadata" poster="images/adbanner.png" aria-hidden="true"><source src="adbanner.mp4" type="video/mp4"></video></a>
+    <a class="promo admin-banner" href="#/queue" aria-label="Open administrator review queue"><video autoplay muted loop playsinline preload="metadata" aria-hidden="true"><source src="adbanner.mp4" type="video/mp4"></video></a>
     <div class="grid stats"><a class="neu stat stat-link" href="#/users"><b>${us.length}</b>Registered users<small>View user accounts →</small></a><a class="neu stat stat-link" href="#/users"><b>${us.filter(isVerified).length}</b>ID verified<small>View verified users →</small></a><a class="neu stat stat-link" href="#/queue"><b>${pend}</b>Pending checks<small>Review submissions →</small></a><a class="neu stat stat-link" href="#/messages"><b>${rv.length ? (rv.reduce((s, x) => s + x.stars, 0) / rv.length).toFixed(1) : "–"}</b>Average rating<small>Open feedback →</small></a><a class="neu stat stat-link" href="#/commission"><b>${peso(commissionEarned)}</b>Commission (10% of eligible rentals)<small>View commission management →</small></a></div>
     ${serverApiEnabled ? `<section class="neu commission-panel"><h2>Move existing media to Supabase Storage</h2><p>Copies older profile pictures, ID images, equipment photos, and papers in small batches. Original data is replaced only after the Storage copy succeeds. Repeat until no eligible files remain.</p><form data-form="migratemedia"><button class="btn btn-primary">Migrate next batch (up to 3 files)</button></form><p id="mediaMigrationStatus" role="status"></p></section>` : ""}
     <section class="neu"><h2>Damage agreement history</h2><p>Latest renter and owner acceptances. This history is separate from commission disputes.</p><div class="stack">${damageAgreementEvents.map((event) => { const renterAcceptance = event.eventType === "renter_accepted" ? event : damageAgreementEvents.find((record) => record.id === event.agreementEventId); return `<article class="neu"><b>${escapeHtml(event.eventType === "renter_accepted" ? "Renter accepted" : "Owner accepted")} · ${escapeHtml(event.bookingRef)}</b><p>${escapeHtml(usr(event.renter).name)} · renter / ${escapeHtml(usr(event.owner).name)} · owner</p><small>${escapeHtml(event.version)} · ${escapeHtml(new Date(event.acceptedAt).toLocaleString())}</small><p>${escapeHtml(renterAcceptance?.termsSnapshot || "Accepted terms snapshot unavailable.")}</p></article>`; }).join("") || "<p>No damage agreement acceptances recorded yet.</p>"}</div></section>
@@ -1996,9 +2012,12 @@ document.addEventListener("submit", async (e) => {
         const response = await fetch("/api/login", { method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ email:d.email, password:d.pw }) });
         const result = await response.json();
         if (!response.ok || !result.ok) return toast(result.error || "Login failed.");
-        const stateResponse = await fetch("/api/state", { credentials:"same-origin", headers:{"Accept":"application/json"} });
-        const snapshot = await stateResponse.json();
-        if (!stateResponse.ok || !snapshot.ok || !snapshot.state) return toast(snapshot.error || "Could not load your account data.");
+        let snapshot = result;
+        if (!snapshot.state) {
+          const stateResponse = await fetch("/api/state", { credentials:"same-origin", headers:{"Accept":"application/json"} });
+          snapshot = await stateResponse.json();
+        }
+        if (!snapshot.ok || !snapshot.state) return toast(snapshot.error || "Could not load your account data.");
         const pending = readPendingState();
         if (pending?.me === result.user.email) {
           normalizeState(pending);
@@ -2323,9 +2342,12 @@ document.addEventListener("submit", async (e) => {
         const response = await fetch("/api/verify-email", { method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ email, token:code }) });
         const result = await response.json();
         if (!response.ok || !result.ok) return toast(result.error || "Could not verify your email.");
-        const stateResponse = await fetch("/api/state", { credentials:"same-origin", headers:{"Accept":"application/json"} });
-        const snapshot = await stateResponse.json();
-        if (!stateResponse.ok || !snapshot.ok || !snapshot.state) return toast(snapshot.error || "Your email is verified, but your account data could not be loaded. Please log in.");
+        let snapshot = result;
+        if (!snapshot.state) {
+          const stateResponse = await fetch("/api/state", { credentials:"same-origin", headers:{"Accept":"application/json"} });
+          snapshot = await stateResponse.json();
+        }
+        if (!snapshot.ok || !snapshot.state) return toast(snapshot.error || "Your email is verified, but your account data could not be loaded. Please log in.");
         demoCatalogChanged = normalizeState(snapshot.state);
         db.me = result.user.email;
         if (demoCatalogChanged) {
@@ -2345,6 +2367,37 @@ document.addEventListener("submit", async (e) => {
     if (!await save()) return;
     toast("Local demo email verified. No email was sent in local-only mode.");
     go("#/verify-id");
+  }
+  else if (k === "google-role") {
+    const password = String(d.password || "");
+    const passwordError = passwordValidationError(password);
+    if (passwordError) return toast(passwordError);
+    if (password !== d.confirmPassword) return toast("Passwords do not match.");
+    if (!serverApiEnabled || !u) return toast("Finish Google account setup with a connected AgriRenta account.");
+    const profile = db.users.find(user => user.email === u.email);
+    if (!profile) return toast("Could not find your AgriRenta profile. Please sign in again.");
+    try {
+      const response = await fetch("/api/role", {
+        method:"POST",
+        credentials:"same-origin",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({ role:regRole, password }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) return toast(result.error || "Could not finish setting up your account.");
+      if (result.user?.role !== regRole) return toast("Your account type could not be confirmed. Please reload and try again.");
+      profile.role = regRole;
+      rolePending = false;
+      try {
+        await refreshServerState();
+      } catch (error) {
+        console.error("Google account setup succeeded, but AgriRenta could not refresh the account data.", error);
+        toast("Your account setup was saved, but the latest profile could not be loaded. Reload to continue.");
+      }
+      go("#/verify-id");
+    } catch (error) {
+      toast(error.message || "Could not reach AgriRenta. Check your connection and try again.");
+    }
   }
   else if (k === "id") {
     const idFiles = [...f.querySelectorAll('input[type="file"]')].map((i) => i.files[0]);
@@ -2396,21 +2449,12 @@ document.addEventListener("submit", async (e) => {
     }
     if (gcashDemo) {
       try {
-        const paymentUrl = new URL("custormerggcash.html", location.href);
+        const paymentUrl = new URL("PayDemoUIPrototype.html", location.href);
+        paymentUrl.searchParams.set("mode", "booking");
         paymentUrl.searchParams.set("reference", ref);
         paymentUrl.searchParams.set("amount", String(booking.total));
         paymentUrl.searchParams.set("recipient", usr(booking.owner).name);
         paymentUrl.searchParams.set("equipment", booking.equipmentName);
-        paymentUrl.searchParams.set("start", booking.start);
-        paymentUrl.searchParams.set("end", booking.end);
-        const recipientAccount = usr(booking.owner);
-        const recipientPhoneKey = `agrirenta-gcash-recipient:${ref}`;
-        try {
-          if (recipientAccount.v?.mobile && recipientAccount.phone) sessionStorage.setItem(recipientPhoneKey, recipientAccount.phone);
-          else sessionStorage.removeItem(recipientPhoneKey);
-        } catch (storageError) {
-          console.warn("Could not save the verified GCash recipient number for this checkout.", storageError);
-        }
         window.location.href = paymentUrl.href;
         return;
       } catch (err) {
@@ -2433,6 +2477,9 @@ document.addEventListener("submit", async (e) => {
 });
 async function initAgriRenta() {
   render();
+  const stateRequest = fetch("/api/state", { credentials:"same-origin", headers:{"Accept":"application/json"} })
+    .then(response => ({ response }))
+    .catch(error => ({ error }));
   try {
     const changed = await migrateLocalPasswords(db);
     if (changed) localStorage.setItem("agri", JSON.stringify(db));
@@ -2446,7 +2493,9 @@ async function initAgriRenta() {
     return;
   }
   try {
-    const response = await fetch("/api/state", { credentials:"same-origin", headers:{"Accept":"application/json"} });
+    const request = await stateRequest;
+    if (request.error) throw request.error;
+    const response = request.response;
     if (response.ok) {
       const result = await response.json();
       if (result && result.ok) {
