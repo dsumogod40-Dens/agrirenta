@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>AgriRenta • GCash Payment Demo</title>
 <style>
 
@@ -66,7 +66,7 @@
   .check{width:74px;height:74px;display:grid;place-items:center;border-radius:50%;background:#e0f3de;color:#11824d;font-size:38px;font-weight:900;margin:0 auto 22px;box-shadow:7px 7px 15px rgba(50,105,60,.18),-7px -7px 15px rgba(255,255,255,.9)}
   .modal-backdrop{position:fixed;inset:0;background:rgba(2,34,17,.58);display:none;align-items:center;justify-content:center;padding:18px;z-index:10}
   .modal-backdrop.open{display:flex}
-  .modal{width:min(460px,100%);background:#e3f3e1;border:1px solid rgba(255,255,255,.7);border-radius:22px;padding:28px;box-shadow:12px 12px 28px rgba(3,54,24,.28),-8px -8px 22px rgba(255,255,255,.45);animation:fadeIn .2s ease}
+  .modal{width:min(460px,100%);max-height:calc(100vh - 36px);max-height:calc(100dvh - 36px);overflow:auto;background:#e3f3e1;border:1px solid rgba(255,255,255,.7);border-radius:22px;padding:28px;box-shadow:12px 12px 28px rgba(3,54,24,.28),-8px -8px 22px rgba(255,255,255,.45);animation:fadeIn .2s ease}
   .modal-mark{width:52px;height:52px;border-radius:16px;background:#e1f1df;color:#087b4b;display:grid;place-items:center;font-size:26px;margin-bottom:18px;box-shadow:5px 5px 10px rgba(50,105,60,.18),-5px -5px 10px rgba(255,255,255,.9)}
   .modal h2{font-size:23px;margin-bottom:9px}
   .modal p{font-size:14px;line-height:1.65;color:#61776c}
