@@ -216,7 +216,7 @@ body.commission-demo .demo-banner{display:block}
     <div class="mpin-prompt">
       <h2>Enter your MPIN</h2>
       <div class="pins" id="pins"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      <div class="security-note">Never share your MPIN or OTP with anyone.</div>
+      <div class="security-note">Demo only. Never enter your real MPIN or OTP.</div>
     </div>
   </div>
   <div class="keypad-panel">
@@ -248,7 +248,7 @@ body.commission-demo .demo-banner{display:block}
     </div>
     <div class="confirm-footer">
       <p id="confirmDisclaimer">Review the recipient and amount before confirming.</p>
-      <label class="confirm-check"><input type="checkbox" onchange="document.getElementById('sendPayment').disabled = !this.checked || (commissionMode && !validCommissionPayment)"> <span>Yes, I confirm the recipient details.</span></label>
+      <label class="confirm-check"><input type="checkbox" onchange="document.getElementById('sendPayment').disabled = !this.checked || !validPayment"> <span>Yes, I confirm the recipient details.</span></label>
       <button id="sendPayment" class="confirm-send" type="button" disabled onclick="transitionTo('pay', 'Completing GCash simulation...')">Send PHP 1.00</button>
     </div>
   </div>
@@ -285,27 +285,36 @@ body.commission-demo .demo-banner{display:block}
 </section>
 
 <script>
-var pin = "", timer = null, transitionTimer = null;
+var pinLength = 0, timer = null, transitionTimer = null;
 var paymentParams = new URLSearchParams(location.search);
 var commissionMode = paymentParams.get("mode") === "commission";
+var bookingMode = paymentParams.get("mode") === "booking";
 var commissionId = paymentParams.get("commissionId") || "";
 var attemptId = paymentParams.get("attemptId") || "";
 var demoAmount = Number(paymentParams.get("amount"));
 var rentalAmount = Number(paymentParams.get("rentalAmount"));
 var commissionAmount = Number(paymentParams.get("commissionAmount"));
 var bookingRef = paymentParams.get("bookingRef") || "";
+var bookingReference = paymentParams.get("reference") || "";
+var bookingEquipment = paymentParams.get("equipment") || "";
+var bookingRecipient = paymentParams.get("recipient") || "";
+var validBookingPayment = bookingMode && !!bookingReference && !!bookingEquipment
+  && Number.isFinite(demoAmount) && demoAmount > 0;
+var validCommissionPayment = false;
+var validPayment = false;
+var displayAmount = Number.isFinite(demoAmount) && demoAmount > 0 ? demoAmount : 0;
 function formatPeso(value){
   return "₱ " + Number(value).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2});
 }
 if(commissionMode){
   document.body.classList.add("commission-demo");
-  var validCommissionPayment = !!commissionId && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(attemptId) && !!bookingRef
+  validCommissionPayment = !!commissionId && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(attemptId) && !!bookingRef
     && Number.isFinite(demoAmount) && demoAmount > 0
     && Number.isFinite(rentalAmount) && rentalAmount > 0
     && Number.isFinite(commissionAmount) && commissionAmount > 0
     && Math.round(rentalAmount * 10) === Math.round(commissionAmount * 100)
     && demoAmount <= commissionAmount;
-  var displayAmount = Number.isFinite(demoAmount) && demoAmount > 0 ? demoAmount : 0;
+  document.getElementById("sendPayment").disabled = !validCommissionPayment;
   document.getElementById("confirmRecipient").textContent = "AgriRenta";
   document.getElementById("confirmRecipientInfo").textContent = "Platform collection · simulated only";
   document.getElementById("recipientInitialBadge").style.display = "none";
@@ -333,6 +342,29 @@ if(commissionMode){
   document.getElementById("receiptBookingRef").textContent = bookingRef;
   document.getElementById("receiptCountdownLabel").firstChild.textContent = "Returning to AgriRenta ";
 }
+if(bookingMode){
+  document.body.classList.add("booking-demo");
+  document.getElementById("confirmRecipient").textContent = bookingRecipient || "Equipment owner";
+  document.getElementById("confirmRecipientInfo").textContent = bookingEquipment + " · Booking " + bookingReference + " · simulated only";
+  document.getElementById("recipientInitialBadge").textContent = (bookingRecipient || "EO").trim().split(/\s+/).slice(0,2).map(function(part){ return part.charAt(0); }).join("").toUpperCase();
+  document.getElementById("demoBalanceLabel").textContent = "Wallet";
+  document.getElementById("demoBalance").textContent = "Demo only";
+  document.getElementById("confirmAmount").textContent = formatPeso(displayAmount);
+  document.getElementById("confirmTotal").textContent = formatPeso(displayAmount);
+  document.getElementById("confirmDisclaimer").textContent = "Rental payment simulation only. Do not enter real GCash credentials.";
+  document.getElementById("sendPayment").textContent = "Simulate sending " + formatPeso(displayAmount);
+  document.getElementById("sendPayment").disabled = !validBookingPayment;
+  document.getElementById("receiptRecipient").textContent = bookingEquipment || "AgriRenta rental";
+  document.getElementById("receiptMethod").textContent = "GCash rental simulation · no real transfer";
+  document.getElementById("receiptAmount").textContent = displayAmount.toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2});
+  document.getElementById("receiptTotal").textContent = formatPeso(displayAmount);
+  document.getElementById("receiptMessage").textContent = "No money was transferred. Returning to your booking.";
+  document.getElementById("receiptReference").textContent = "DEMO-" + bookingReference;
+  document.getElementById("receiptBookingRow").style.display = "flex";
+  document.getElementById("receiptBookingRef").textContent = bookingReference;
+  document.getElementById("receiptCountdownLabel").firstChild.textContent = "Returning to AgriRenta ";
+}
+validPayment = commissionMode ? validCommissionPayment : bookingMode ? validBookingPayment : true;
 function go(id){
   clearTimeout(transitionTimer);
   transitionTimer = null;
@@ -348,9 +380,9 @@ function transitionTo(id, message){
   go("processing");
   transitionTimer = setTimeout(function(){ go(id); }, 900);
 }
-function resetPin(){ pin = ""; paint(); }
+function resetPin(){ pinLength = 0; paint(); }
 function paint(){
-  document.querySelectorAll("#pins i").forEach(function(d,i){ d.classList.toggle("on", i < pin.length); });
+  document.querySelectorAll("#pins i").forEach(function(d,i){ d.classList.toggle("on", i < pinLength); });
 }
 (function buildKeys(){
   var k = document.getElementById("keys");
@@ -358,9 +390,9 @@ function paint(){
     var b = document.createElement("button");
     b.textContent = n; if(n === 0) b.className = "z";
     b.onclick = function(){
-      if(pin.length >= 6) return;
-      pin += n; paint();
-      if(pin.length === 6) transitionTo("confirm", "Verifying MPIN...");
+      if(pinLength >= 6) return;
+      pinLength++; paint();
+      if(pinLength === 6) transitionTo("confirm", "Verifying demo...");
     };
     k.appendChild(b);
   });
@@ -374,7 +406,13 @@ function startCountdown(){
     t--; el.textContent = t + "s";
     if(t <= 0){
       clearInterval(timer);
-      if(commissionMode){
+      if(bookingMode && validBookingPayment){
+        var bookingReturnUrl = new URL("app.html", location.href);
+        bookingReturnUrl.searchParams.set("gcash","complete");
+        bookingReturnUrl.searchParams.set("reference",bookingReference);
+        bookingReturnUrl.hash = "#/submitted/" + encodeURIComponent(bookingReference);
+        location.replace(bookingReturnUrl.href);
+      } else if(commissionMode && validCommissionPayment){
         var returnUrl = new URL("app.html", location.href);
         returnUrl.searchParams.set("commissionDemo","complete");
         returnUrl.searchParams.set("commissionId",commissionId);
