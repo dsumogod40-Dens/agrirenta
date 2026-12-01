@@ -141,7 +141,7 @@
         await sb.auth.signOut({ scope: "local" }).catch(() => {});
         return reply(response.status || 401, { ok: false, error: result.error || "Login failed." });
       }
-      return reply(200, result);
+      return response;
     },
 
     "POST /api/register": async (body) => {
@@ -193,7 +193,7 @@
       const response = await callFunction("POST", "/login-check");
       const result = await response.clone().json().catch(() => ({}));
       if (!response.ok || !result.ok) return response;
-      return reply(200, result);
+      return response;
     },
 
     "POST /api/resend-verification": async (body) => {
